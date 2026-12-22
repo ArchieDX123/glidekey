@@ -19,7 +19,7 @@ jobs:
         run: OUT="$RUNNER_TEMP/e2e" VERBOSE=1 npx electron test/e2e.js
       - run: npx electron-builder --mac --${{ matrix.arch }} --publish never
       - uses: actions/upload-artifact@v4
-        with: { name: Glidekey-Mac-${{ matrix.arch }}, path: dist/*.dmg }
+        with: { name: 'Glidekey-Mac-${{ matrix.arch }}', path: 'dist/*.dmg' }
       - if: startsWith(github.ref, 'refs/tags/')
         run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
         env: { GH_TOKEN: '${{ github.token }}' }
