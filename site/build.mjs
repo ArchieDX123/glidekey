@@ -18,7 +18,8 @@ const L = {
     faq: 'Goed om te weten', qs: [
       ['Wat kost het?', 'De app is gratis. Je aanbieder rekent per gebruik, want bij elke stap gaat er een screenshot naar het model. Stel bij je aanbieder een limiet in. Een abonnement zoals ChatGPT Plus of Claude Pro geeft normaal geen API-tegoed.'],
       ['Wat ziet de AI van mijn scherm?', 'Alles wat zichtbaar is op het scherm waar Glidekey werkt, gaat naar de aanbieder die je koos. Sluit dus vensters met gevoelige gegevens. Glidekey zelf bewaart geen screenshots.'],
-      ['Hoe snel is het?', 'Het meeste wachten is op het AI-model. Op de stand Snelst kiest Glidekey bij Claude, ChatGPT en OpenRouter een vlot model. Voor lastige taken kies je een slimmer model.'],
+      ['Wat hoort de microfoon?', 'Alleen als je hem aanzet. Het geluid blijft standaard op je computer, maar de tekst van wat hij hoort gaat naar je AI-aanbieder, ook als het voor iemand anders bedoeld was. Zet hem dus uit bij privégesprekken.'],
+      ['Hoe snel is het?', 'Het meeste wachten is op het AI-model. Je kiest zelf tussen Snelst, Slimmer en Slimst. Spraak wordt meestal binnen een seconde na je zin omgezet in tekst.'],
       ['Waarom waarschuwt mijn computer bij het openen?', 'De app is nieuw en nog niet ondertekend met een betaald certificaat. Bij de download staat hoe je hem toch opent. De broncode is openbaar.'],
       ['Is dit van OpenAI?', 'Nee. Glidekey is geïnspireerd op ChatGPT Skydive, maar staat los van OpenAI, Anthropic, Google en andere aanbieders.']],
     dl: 'Download Glidekey', winP: 'Windows 10 en 11, 64-bit.', winSteps: ['Open het gedownloade bestand.', 'Zie je een blauwe waarschuwing? Kies <b>Meer informatie</b> en dan <b>Toch uitvoeren</b>.', 'Kies je aanbieder en plak je key.'], portable: 'Liever zonder installatie? Neem de draagbare versie.',
@@ -38,7 +39,8 @@ const L = {
     faq: 'Good to know', qs: [
       ['What does it cost?', 'The app is free. Your provider charges for usage, because every step sends a screenshot to the model. Set a spending limit with your provider. A subscription such as ChatGPT Plus or Claude Pro normally does not include API credit.'],
       ['What does the AI see of my screen?', 'Everything visible on the monitor Glidekey is working on goes to the provider you chose, so close windows with sensitive data. Glidekey itself does not keep screenshots.'],
-      ['How fast is it?', 'Most of the waiting is for the AI model. On the Fastest setting Glidekey picks a quick model for Claude, ChatGPT and OpenRouter. For hard tasks, choose a smarter one.'],
+      ['What does the microphone hear?', 'Only when you turn it on. By default the sound stays on your computer, but the text of what it hears goes to your AI provider, even if it was meant for someone else. Turn it off during private conversations.'],
+      ['How fast is it?', 'Most of the waiting is for the AI model. You choose between Fastest, Smarter and Smartest. Speech usually turns into text within a second of your sentence.'],
       ['Why does my computer warn me when I open it?', 'The app is new and not yet signed with a paid certificate. The download section shows how to open it anyway. The source code is public.'],
       ['Is this made by OpenAI?', 'No. Glidekey is inspired by ChatGPT Skydive but is independent of OpenAI, Anthropic, Google and other providers.']],
     dl: 'Download Glidekey', winP: 'Windows 10 and 11, 64-bit.', winSteps: ['Open the downloaded file.', 'Blue warning? Choose <b>More info</b>, then <b>Run anyway</b>.', 'Pick your provider and paste your key.'], portable: 'Prefer not to install? Get the portable version.',

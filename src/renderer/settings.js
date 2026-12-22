@@ -124,9 +124,9 @@ const pages = {
     const langs = [['', T.langAuto], ['nl', 'Nederlands'], ['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'], ['it', 'Italiano'], ['pt', 'Português'], ['pl', 'Polski'], ['tr', 'Türkçe'], ['uk', 'Українська'], ['ar', 'العربية'], ['hi', 'हिन्दी'], ['ja', '日本語'], ['zh', '中文']];
     return [card(
       item(T.voiceEngine, select([['local', T.voiceLocal], ['openai', 'OpenAI'], ['groq', 'Groq'], ['mistral', 'Mistral'], ['custom', providerName({ id: 'custom', name: 'Custom (OpenAI-compatible)' })]], v.engine, async e => { await saveVoice({ engine: e, cloudModel: '' }); draw(); }), { side: true, hint: local ? T.voiceNote : T.voiceCloudNote }),
-      local ? item(T.voiceModel, select([['onnx-community/whisper-base', T.wBase], ['onnx-community/whisper-small', T.wSmall]], v.model, m => saveVoice({ model: m })), { side: true, hint: voiceProgress || null })
-        : item(T.cloudModel, h('input', { value: v.cloudModel, onchange: e => saveVoice({ cloudModel: e.target.value.trim() }) })),
-      item(T.voiceLang, select(langs, v.lang, l => saveVoice({ lang: l })), { side: true })),
+      ...(local ? [item(T.voiceModel, h('span.hint', {}, voiceProgress || T.voiceLanguages))] : [
+        item(T.cloudModel, h('input', { value: v.cloudModel, onchange: e => saveVoice({ cloudModel: e.target.value.trim() }) })),
+        item(T.voiceLang, select(langs, v.lang, l => saveVoice({ lang: l })), { side: true })])),
     card(item(T.speak, toggle(v.speak, on => saveVoice({ speak: on })), { side: true, hint: T.speakNote }))];
   },
   control() {

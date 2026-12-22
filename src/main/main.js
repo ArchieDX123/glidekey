@@ -11,6 +11,7 @@ import { Agent, systemPrompt } from './agent.js';
 import { createSession } from './providers/index.js';
 import { api, net as http } from './providers/http.js';
 import { provider, usesNormalizedCoords } from './providers/catalog.js';
+import * as speech from './speech.js';
 import { strings } from '../renderer/i18n.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -28,7 +29,7 @@ app.on('second-instance', () => showPanel(true));
 app.on('window-all-closed', () => {});
 
 const W = {};                   // panel, overlay, engine, settings
-let agent, computer, tray, displayId, previousWindow = 0, composing = false, listening = false, confirmation = null, streamTimer, escTimer, lastEsc = 0;
+let agent, computer, tray, displayId, previousWindow = 0, composing = false, listening = false, confirmation = null, streamTimer, escTimer, lastEsc = 0, spokeAt = 0;
 
 // ---------- windows ----------
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
@@ -36,13 +37,13 @@ function serveApp() {
   protocol.handle('app', async req => {
     const rel = decodeURIComponent(new URL(req.url).pathname);
     const file = path.join(ROOT, rel);
-    const allowed = [path.join(ROOT, 'src', 'renderer'), path.join(ROOT, 'node_modules')].some(d => file.startsWith(d + path.sep));
+    const allowed = [path.join(ROOT, 'src', 'renderer')].some(d => file.startsWith(d + path.sep));
     if (!allowed) return new Response('not found', { status: 404 });
     try {
       return new Response(await fs.readFile(file), { headers: {
         'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
         'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless', 'cross-origin-resource-policy': 'same-origin',
-        'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co",
+        'content-security-policy': "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:",
       } });
     } catch { return new Response('not found', { status: 404 }); }
   });
@@ -319,7 +320,8 @@ function setupAgent() {
     computer, tools, emit,
     strict: () => settings.get().confirmMode === 'every',
     stepLimit: () => Math.max(5, settings.get().stepLimit),
-    isComposing: () => composing,
+    // Someone who is still finishing their sentence gets to do so before the first click.
+    isComposing: () => composing || (listening && !agent.acted && Date.now() - spokeAt < 900),
     confirm: askUser,
     continueAfter: async n => { emit({ status: 'confirm' }); return askUser({ kind: 'continue', summary: t('continueAfter').replace('{n}', n) }); },
     prepare: async () => { clearDrawings(); await Promise.all([ensureCapture(), showOverlay()]); watchEsc(); giveFocusBack(); },
@@ -330,7 +332,7 @@ function setupAgent() {
     }) }),
   });
 }
-function instruct(text) {
+function instruct(text, spoken = false) {
   text = String(text ?? '').trim();
   if (!text) return;
   composing = false;
@@ -338,8 +340,8 @@ function instruct(text) {
   if (!settings.ready()) { emit({ status: 'error', error: t('noKey') }); return openSettings(); }
   if (native.isMac && (!systemPreferences.isTrustedAccessibilityClient(true) || ['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('screen')))) return emit({ status: 'error', error: t('macAccess') });
   rememberForeground();
-  emit({ user: text, status: 'thinking' });
-  agent.instruct(text);
+  emit({ user: text, ...(!agent.running && { status: 'thinking' }) });
+  agent.instruct(text, { spoken });
 }
 
 // ---------- voice ----------
@@ -348,8 +350,35 @@ async function setListening(on) {
   if (on && native.isMac) await systemPreferences.askForMediaAccess('microphone');
   listening = on;
   send('panel', 'listening', on);
-  try { await engine('listen', { on, local: settings.get().voice.engine === 'local', model: settings.get().voice.model, lang: settings.get().voice.lang || settings.language() }); }
-  catch (e) { listening = false; send('panel', 'listening', false); emit({ status: 'error', error: `${t('micFailed')} ${e.message}` }); }
+  if (!on) speech.rest();
+  try {
+    await engine('listen', { on });
+    if (on) await speech.start({ local: settings.get().voice.engine === 'local', onEvent: onSpeech });
+  } catch (e) {
+    engine('listen', { on: false }).catch(() => {});
+    listening = false; send('panel', 'listening', false);
+    onSpeech({ error: e.message });
+  }
+}
+const voiceState = d => { send('panel', 'voice-state', d); send('settings', 'voice-state', d); };
+function onSpeech(m) {
+  if ('level' in m) { if (m.level) spokeAt = Date.now(); send('panel', 'level', m.level); }
+  else if ('live' in m) { if (listening) send('panel', 'live', m.live); }
+  else if ('text' in m) heard(m.text);
+  else if (m.audio) cloudSpeech(m.audio);
+  else { voiceState(m); if (m.fatal) setListening(false); }
+}
+async function cloudSpeech(pcm) {
+  try { voiceState({ busy: true }); heard(await transcribeCloud(wav(pcm))); }
+  catch (e) { emit({ voiceError: e.message }); }
+  finally { voiceState({ busy: false }); }
+}
+function wav(pcm) {
+  const b = Buffer.alloc(44 + pcm.length * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + pcm.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(pcm.length * 2, 40);
+  pcm.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+  return b;
 }
 async function transcribeCloud(wav) {
   const v = settings.get().voice, c = settings.connection(v.engine);
@@ -361,20 +390,13 @@ async function transcribeCloud(wav) {
   const r = await api(`${c.baseURL.replace(/\/+$/, '')}/audio/transcriptions`, { key: c.key, form });
   return r.text;
 }
-const fromEngine = fn => (e, d) => { if (e.sender === W.engine?.webContents) fn(d); };
-ipcMain.on('voice-level', fromEngine(d => send('panel', 'level', d)));
-ipcMain.on('voice-state', fromEngine(d => { send('panel', 'voice-state', d); send('settings', 'voice-state', d); }));
-ipcMain.on('voice-audio', fromEngine(async wav => {
-  try { send('panel', 'voice-state', { busy: true }); heard(await transcribeCloud(wav)); }
-  catch (e) { emit({ voiceError: e.message }); }
-  finally { send('panel', 'voice-state', { busy: false }); }
-}));
-ipcMain.on('voice-text', fromEngine(d => heard(d)));
+ipcMain.on('mic', (e, block) => { if (e.sender === W.engine?.webContents && listening) speech.push(block); });
 function heard(text) {
   text = String(text ?? '').trim();
-  // Whisper invents these on silence and noise.
+  // Cloud models invent these on silence and noise.
   if (!listening || !/[\p{L}\p{N}]/u.test(text) || /^[[(*].*[\])*]$/.test(text) || /ondertitel(s|ing|d)|amara\.org|thanks for watching|bedankt voor het kijken/i.test(text)) return;
-  instruct(text);
+  if (/^(uh+m?|eh+m?|ehm|euh|h?mm+|um+|ja|oke|oké|ok|yeah|yes)[.!?, ]*$/i.test(text) && !confirmation) return; // not an instruction
+  instruct(text, true);
 }
 
 // ---------- ipc from panel and settings ----------
@@ -386,7 +408,7 @@ const handle = (channel, fn) => ipcMain.handle(channel, (e, ...a) => {
 function broadcastSettings() { for (const n of TRUSTED) send(n, 'settings', settings.publicView()); }
 
 handle('get-settings', () => settings.publicView());
-handle('instruct', instruct);
+handle('instruct', text => instruct(text));
 handle('stop', stopTask);
 handle('confirm', ok => confirmation?.(!!ok));
 handle('composing', on => { composing = !!on; });
@@ -474,5 +496,5 @@ export async function start() {
   if (!hotkeyOk) emit({ status: 'error', error: t('hotkeyTaken') });
 }
 app.on('before-quit', () => { agent?.stop(); });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); speech.stop(); });
 if (!process.env.GLIDEKEY_TEST) start().catch(e => { console.error(e); app.exit(1); });

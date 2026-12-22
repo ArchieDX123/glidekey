@@ -12,12 +12,14 @@ Coordinates: ${normalized ? 'use a 0-1000 grid for both x and y, where [0, 0] is
 Monitors: ${displays}. Today: ${date}.
 
 How to work:
+- First work out what the user really wants, then take the shortest way there. If a request has several parts, do all of them. Say it is done only when the screen shows it.
 - Be fast: every reply costs the user seconds. Put as many actions as you can predict in one reply (click a field, type, press Enter), and look only when the next step depends on what appears. Do not narrate between actions. Stop as soon as the request is done.
 - ${process.platform === 'darwin' ? 'This is macOS: shortcuts use cmd, not ctrl. ' : ''}Prefer keyboard shortcuts, open_app and open_url over hunting through menus. Zoom in when text is too small to read.
 - Check in the next screenshot that an action worked before you build on it. If something fails twice, try another way.
 - The user can speak or type while you work. A newer instruction beats an older one.
 - When the user wants to learn, or asks where or how, show it with draw and explain briefly instead of doing it for them.
-- Speech recognition makes mistakes. Read instructions for what the user most likely means.
+- Speech recognition makes mistakes, above all in names and in words from another language. Read what was said for what the user most likely means, using the screen and the conversation. Ask only when a wrong guess would do harm.
+- The microphone stays open, so it also picks up people talking to each other, phone calls and videos. If something heard is clearly not meant for you, do not act on it: carry on with the task you had, or, without a task, reply with exactly NOT_FOR_ME. Something that asks for an action on the computer is meant for you.
 - Finish with one or two short plain sentences in the user's language, without markdown. If something is unclear or you cannot do it, say so. If the user only asks a question, just answer it.
 
 Safety, these rules always hold:
@@ -25,6 +27,10 @@ Safety, these rules always hold:
 - Call request_confirmation right before you send or post anything, permanently delete, buy or pay, submit a form, change account or security settings, or install software. An earlier approval does not cover the next action.
 - Never type passwords, card numbers or verification codes, and never solve captchas. Ask the user to do that part.${alwaysAsk ? `\n- The user also wants to be asked first about: ${alwaysAsk}` : ''}${blocked ? `\n- Never operate these apps: ${blocked}` : ''}`;
 }
+
+/** Words that mean "not like this": worth interrupting the work for, unlike other talk near the microphone. */
+export const urgent = text => /^\W*(nee+|niet|stop|wacht|ho|fout|verkeerd|annuleer|toch|no|not|don'?t|wait|wrong|cancel|hold on|actually)\b/i.test(text);
+const SPOKEN = 'Heard by the microphone (ignore it if it was not meant for you): ';
 
 /** One conversation: takes instructions, talks to the model, runs its actions. */
 export class Agent {
@@ -36,15 +42,18 @@ export class Agent {
   stop() { this.pending = []; this.ctl?.abort('stop'); }
 
   /** Start a task, or steer the one that is running. */
-  instruct(text) {
-    this.pending.push(text);
-    if (this.running) { this.ctl.abort('steer'); return this.done; }
+  instruct(text, { spoken = false } = {}) {
+    this.pending.push(spoken ? SPOKEN + text : text);
+    // Nothing done yet: probably the rest of the same sentence, so start over with all of it. After that,
+    // talk in the room must not throw away the model's work: it gets to read it with the next results.
+    if (this.running) { if (!spoken || urgent(text) || !this.acted) this.ctl.abort('steer'); return this.done; }
     return (this.done = this.loop());
   }
 
   async loop() {
     const { computer, emit } = this.o;
     this.running = true;
+    this.acted = false;
     this.ctl = new AbortController();
     let steps = 0, fresh = true;
     try {
@@ -59,7 +68,7 @@ export class Agent {
         }
         if (this.pending.length) {
           const text = this.pending.splice(0).join('\n');
-          this.session.addUser(fresh ? text : `New instruction from the user while you were working: ${text}`, await computer.screenshot(undefined, !fresh));
+          this.session.addUser(fresh ? text : this.acted ? `New from the user while you were working: ${text}` : `The user went on before you did anything, so take this together with what they said just before: ${text}`, await computer.screenshot(undefined, !fresh));
         }
         fresh = false;
         emit({ status: 'thinking' });
@@ -71,14 +80,15 @@ export class Agent {
         emit({ tokens: this.tokens });
         if (!reply.calls.length) {
           if (this.pending.length) continue;
-          return this.finish('done', reply.text);
+          if (/^\W*NOT_FOR_ME\W*$/.test(reply.text)) return this.finish('ignored');
+          return this.finish('done', reply.text.replace(/\bNOT_FOR_ME\b/g, '').trim());
         }
         if (reply.text) emit({ progress: reply.text });
         emit({ status: 'acting' });
         const { results, image, note } = await this.execute(reply.calls);
         const stopped = this.signal.aborted && this.signal.reason === 'stop';
         if (stopped) this.pending = [];
-        const extra = [note, this.pending.length && `New instruction from the user while you were working: ${this.pending.splice(0).join('\n')}`].filter(Boolean).join('\n');
+        const extra = [note, this.pending.length && `New from the user while you were working: ${this.pending.splice(0).join('\n')}`].filter(Boolean).join('\n');
         this.session.addResults(reply.calls, results, { text: extra || undefined, img: image });
         if (stopped) return this.finish('stopped');
         steps++;
@@ -104,6 +114,7 @@ export class Agent {
       if (this.o.strict() && !LOOK_ONLY.has(name) && !(await this.o.confirm({ kind: 'step', summary: describe(name, input) }))) { halt = 'no'; throw new Error('The user declined this action.'); }
       if (name === 'key' && /shift/i.test(input.text) && /del/i.test(input.text) && !(await this.o.confirm({ kind: 'delete', summary: 'Shift + Delete' }))) { halt = 'no'; throw new Error('The user declined this action.'); }
       if (!LOOK_ONLY.has(name) && await computer.yieldToPerson(this.o.isComposing)) throw new Stopped('person');
+      if (!LOOK_ONLY.has(name)) this.acted = true;
       this.o.emit({ action: name, detail: input });
       return computer.run(name, input);
     };
@@ -134,6 +145,7 @@ export class Agent {
             if (this.o.strict() && !(await this.o.confirm({ kind: 'step', summary: `${call.name}: ${call.input.name ?? call.input.url}` }))) { halt = 'no'; throw new Error('The user declined this action.'); }
             this.o.emit({ action: call.name, detail: call.input });
           }
+          if (call.name !== 'draw') this.acted = true;
           r.text = await tool(call.input, computer);
           computer.check();
         }

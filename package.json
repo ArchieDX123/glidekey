@@ -1,7 +1,7 @@
 {
   "name": "glidekey",
   "productName": "Glidekey",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Control your computer by voice or text with your own AI API key. Free and open source.",
   "type": "module",
   "main": "src/main/main.js",
@@ -18,30 +18,31 @@
   "build": {
     "appId": "app.glidekey.desktop",
     "asarUnpack": [
-      "**/*.node"
+      "**/*.node",
+      "node_modules/onnxruntime-node/bin/**"
     ],
     "files": [
       "src/**",
       "package.json",
       "LICENSE",
-      "!node_modules/onnxruntime-node/**",
-      "!node_modules/sharp/**",
-      "!node_modules/@img/**",
       "!node_modules/**/*.{map,ts,mts,cts}",
-      "!node_modules/onnxruntime-web/{lib,docs}/**",
-      "!node_modules/onnxruntime-web/dist/!(ort-wasm-simd-threaded.asyncify.*)",
-      "!node_modules/@huggingface/transformers/{src,types}/**",
-      "!node_modules/@huggingface/transformers/dist/!(transformers.min.js)",
       "!node_modules/koffi/{doc,vendor}/**",
       "!node_modules/koffi/src/**/*.{cc,hh,h,c,S,asm,inc,txt}",
-      "!node_modules/**/*.lib"
+      "!node_modules/**/*.lib",
+      "!node_modules/onnxruntime-node/{script,lib}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/**/{DirectML,dxcompiler,dxil}.dll",
+      "!node_modules/{adm-zip,global-agent}/**"
     ],
     "win": {
       "target": [
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32/arm64}/**"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -62,7 +63,10 @@
       "artifactName": "Glidekey-Mac-${arch}.${ext}",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Glidekey listens to your instructions when you turn the microphone on."
-      }
+      },
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/**"
+      ]
     },
     "electronLanguages": [
       "en-US",
@@ -71,8 +75,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
-    "@huggingface/transformers": "^4.3.2",
-    "koffi": "^3.5.1"
+    "koffi": "^3.5.1",
+    "onnxruntime-node": "^1.30.0"
   },
   "devDependencies": {
     "electron": "^45.8.2",

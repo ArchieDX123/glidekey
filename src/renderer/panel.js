@@ -40,7 +40,7 @@ function render() {
   $('stop').hidden = !busy() || text;
   $('send').hidden = !text;
   $('mic').ariaPressed = String(listening);
-  $('input').placeholder = busy() ? T.placeholderBusy : T.placeholder;
+  $('input').placeholder = listening && voice.live ? voice.live : busy() ? T.placeholderBusy : T.placeholder;
   $('input').ariaLabel = T.placeholder;
   $('status').textContent = busy() ? '' : voice.loading != null ? T.loadingVoice.replace('{n}', voice.loading) : voice.busy ? T.hearing : listening ? T.listening : '';
   $('live').hidden = !busy() || status === 'confirm';
@@ -73,6 +73,7 @@ glide.on('agent', ev => {
   if (ev.status) {
     status = ev.status;
     if (status === 'done') { show('reply', ev.text || T.done); speak(ev.text); status = 'idle'; }
+    if (status === 'ignored') { show('reply', T.notForMe); status = 'idle'; }
     if (status === 'stopped') { show('reply', T.stopped); status = 'idle'; }
     if (status === 'error') show('reply', ev.error);
     if (!busy()) paused = false;
@@ -87,10 +88,11 @@ glide.on('confirm', c => {
   $('ask-text').textContent = c.summary;
   $('yes').textContent = c.kind === 'continue' ? T.continueBtn : T.allow;
 });
-glide.on('listening', on => { listening = on; if (!on) wave(0); render(); });
+glide.on('listening', on => { listening = on; if (!on) { wave(0); voice.live = ''; } render(); });
 const bars = [...document.querySelectorAll('#wave i')], shape = [.45, .8, 1, .7, .4];
 function wave(v) { bars.forEach((b, i) => { b.style.transform = `scaleY(${.16 + .84 * Math.min(1, v * shape[i] * (.75 + Math.random() * .5))})`; }); }
 glide.on('level', wave);
+glide.on('live', text => { voice.live = text; render(); });
 glide.on('voice-state', v => {
   if (v.error) show('reply', `${T.voiceFailed} ${v.error}`);
   if ('loading' in v) voice.loading = v.loading < 100 ? v.loading : null;

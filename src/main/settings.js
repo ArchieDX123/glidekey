@@ -4,24 +4,24 @@ import { app, safeStorage } from 'electron';
 import { PROVIDERS, provider, modelFor, isSpeedModel } from './providers/catalog.js';
 
 export const DEFAULTS = {
-  rev: 1,
+  rev: 2,
   provider: 'anthropic',
   providers: {},                 // id -> { keyEnc, model, baseURL }
   lang: '',                      // '' = follow the system
   hotkey: process.platform === 'darwin' ? 'Alt+Space' : 'Control+Space',
-  modelSpeed: 'fastest',         // fastest | default | thorough
+  modelSpeed: 'default',         // fastest | default | thorough
   actionSpeed: 'balanced',       // deliberate | balanced | fast
   confirmMode: 'risky',          // risky | every
   alwaysAsk: '',                 // free text: extra things to ask about
   blockedApps: '1password.exe, bitwarden.exe, keepass.exe, keepassxc.exe, dashlane.exe, protonpass.exe',
   stepLimit: 60,
   coords: 'auto',                // auto | pixels | grid
-  voice: { engine: 'local', model: 'onnx-community/whisper-small', cloudModel: '', lang: '', speak: false },
+  voice: { engine: 'local', cloudModel: '', lang: '', speak: false },
   style: { background: '#17191e', text: '#f4f5f7' },
   corner: 'center',
 };
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
-const EFFORT = { fastest: 'low', default: 'medium', thorough: 'high' };
+const EFFORT = { fastest: 'low', default: 'low', thorough: 'medium' };
 const file = () => path.join(app.getPath('userData'), 'settings.json');
 let data;
 
@@ -30,6 +30,8 @@ export function load() {
   try { saved = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { /* first run */ }
   data = { ...structuredClone(DEFAULTS), ...saved, voice: { ...DEFAULTS.voice, ...saved.voice }, style: { ...DEFAULTS.style, ...saved.style } };
   if (!saved.rev) forgetSpeedModels(); // before rev 1 the heaviest model was stored as if the person had chosen it
+  // Rev 2: the quickest model turned out to make too many mistakes to be the starting point.
+  if ((saved.rev ?? 0) < 2) { if (data.modelSpeed === 'fastest') data.modelSpeed = 'default'; data.rev = 2; }
   return data;
 }
 /** Provider models that only came from a speed setting follow the speed again. */

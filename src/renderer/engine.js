@@ -1,5 +1,4 @@
-import { Vad } from './engine-vad.js';
-// Hidden window: live screen stream, microphone with speech detection, local speech recognition.
+// Hidden window: live screen stream and microphone.
 let stream, sourceId, reader, frame, waiting = [];
 
 async function capture({ sourceId: id }) {
@@ -58,50 +57,22 @@ async function grab({ width, height, region, settle }) {
 }
 
 // ---------- microphone ----------
-let mic, audio, worker, opts = {};
-async function listen(o) {
-  if (!o.on) {
-    mic?.getTracks().forEach(t => t.stop());
-    await audio?.close();
-    mic = audio = undefined;
-    return;
-  }
-  opts = o;
-  mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+let mic, audio;
+async function listen({ on }) {
+  mic?.getTracks().forEach(t => t.stop());
+  await audio?.close();
+  mic = audio = undefined;
+  if (!on) return;
+  // No automatic gain: it would turn up people in the background whenever you are silent.
+  mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
   audio = new AudioContext({ sampleRate: 16000 });
   await audio.audioWorklet.addModule('mic-worklet.js');
   const node = new AudioWorkletNode(audio, 'mic');
   audio.createMediaStreamSource(mic).connect(node);
-  const vad = new Vad(onSpeech);
-  let n = 0;
-  node.port.onmessage = ({ data }) => { const level = vad.push(data); if (n++ % 2 === 0) glide.send('voice-level', level); };
-  if (o.local) recognizer({ warm: true, model: o.model });
+  node.port.onmessage = ({ data }) => glide.send('mic', data);
 }
 
-function onSpeech(pcm) { if (opts.local) recognizer({ pcm, model: opts.model, lang: opts.lang }); else glide.send('voice-audio', wav(pcm)); }
-
-function wav(pcm) {
-  const b = new DataView(new ArrayBuffer(44 + pcm.length * 2)), str = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
-  str(0, 'RIFF'); b.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
-  b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); str(36, 'data'); b.setUint32(40, pcm.length * 2, true);
-  pcm.forEach((v, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
-  return new Uint8Array(b.buffer);
-}
-let jobs = new Map(), jobId = 0;
-function recognizer(msg) {
-  if (!worker) {
-    worker = new Worker('whisper-worker.js', { type: 'module' });
-    worker.onerror = e => glide.send('voice-state', { error: e.message || 'speech worker failed' });
-    worker.onmessage = ({ data }) => {
-      if (data.state) glide.send('voice-state', data.state);
-      if ('text' in data) { const j = jobs.get(data.id); jobs.delete(data.id); j ? j(data.text) : glide.send('voice-text', data.text); }
-    };
-  }
-  worker.postMessage(msg, msg.pcm ? [msg.pcm.buffer] : []);
-}
-const transcribe = ({ pcm, model, lang }) => new Promise(r => { const id = ++jobId; jobs.set(id, r); recognizer({ id, pcm, model, lang }); });
-
-const methods = { capture, stopCapture, grab, listen, transcribe };
+const methods = { capture, stopCapture, grab, listen };
 glide.on('call', async ({ id, method, args }) => {
   try { glide.send('engine-reply', { id, value: await methods[method](args) }); }
   catch (e) { glide.send('engine-reply', { id, error: e.message || String(e) }); }

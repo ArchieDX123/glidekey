@@ -5,7 +5,8 @@ import { fitImage, toImagePoint, toScreenPoint, findApp } from '../src/main/geom
 import { AnthropicSession } from '../src/main/providers/anthropic.js';
 import { ResponsesSession, ChatSession } from '../src/main/providers/openai.js';
 import { provider, modelFor, isSpeedModel } from '../src/main/providers/catalog.js';
-import { Agent } from '../src/main/agent.js';
+import { Agent, urgent } from '../src/main/agent.js';
+import { Listener, unfinished } from '../src/main/listener.js';
 import { Stopped } from '../src/main/computer.js';
 import { strings } from '../src/renderer/i18n.js';
 
@@ -51,6 +52,10 @@ test('app names are matched, and unclear ones are not guessed', () => {
   const f = q => findApp(apps, q)?.name;
   assert.equal(f('chrome'), 'Google Chrome'); assert.equal(f('spotify'), 'Spotify'); assert.equal(f('word'), 'Word');
   assert.equal(f('Visual Studio'), 'Visual Studio Code'); assert.equal(f('kladblok.'), 'Kladblok'); assert.equal(f('klad'), undefined); assert.equal(f(''), undefined);
+});
+test('misheard app names are found when they are clear', () => {
+  const apps = ['Spotify', 'Word', 'WordPad', 'Outlook', 'Teams'].map(name => ({ name, id: name }));
+  assert.equal(findApp(apps, 'spottifi')?.name, 'Spotify'); assert.equal(findApp(apps, 'out look')?.name, 'Outlook'); assert.equal(findApp(apps, 'wolk'), null);
 });
 test('speed picks the model', () => {
   const p = provider('anthropic');
@@ -176,4 +181,31 @@ test('agent: the round limit pauses the task', async () => {
 test('agent: drawing alone does not cost a new screenshot', async () => {
   const { agent, log } = rig([{ calls: [{ id: '1', name: 'draw', input: {} }] }, { text: 'ok' }]);
   await agent.instruct('x'); assert.equal(log.results[0].x.img, undefined);
+});
+test('agent: talk in the room does not throw away the work, but "nee" does', async () => {
+  let n = 0;
+  const { agent, log } = rig([act('left_click'), { text: 'ok' }, { text: 'ok' }], { onStep: (i, ag) => { if (++n === 2) ag.instruct('heb jij de sleutels gezien', { spoken: true }); } });
+  assert.equal((await agent.instruct('x')).status, 'done');
+  assert.equal(log.ran.length, 1); assert.match(log.users.at(-1), /ignore it if it was not meant for you.*sleutels/);
+  assert.ok(urgent('Nee, die andere.') && urgent('stop maar') && urgent('wait')); assert.ok(!urgent('en dan nog een kop koffie') && !urgent('notities openen'));
+});
+test('agent: the rest of a sentence joins the first part', async () => {
+  let once = true;
+  const { agent, log } = rig([{ text: 'ok' }], { onStep: (i, ag) => { if (once) { once = false; ag.instruct('naar Sanne', { spoken: true }); } } });
+  await agent.instruct('stuur een mail', { spoken: true });
+  assert.equal(log.users.length, 2); assert.match(log.users[1], /take this together.*naar Sanne/);
+});
+test('agent: something not meant for it is ignored', async () => {
+  const { agent } = rig([{ text: 'NOT_FOR_ME' }]);
+  assert.equal((await agent.instruct('gezellig he', { spoken: true })).status, 'ignored');
+});
+test('listener: waits longer after an open sentence, and drops people far away', async () => {
+  assert.ok(unfinished('Open Word en') && unfinished('Ga naar de.') && unfinished('Even kijken,') && !unfinished('Open Word.'));
+  const block = v => new Float32Array(512).fill(v), out = [];
+  const play = async (l, v, n) => { for (let i = 0; i < n; i++) { await l.push(block(v)); await l.busy; } };
+  let text = 'Open Word en';
+  const l = new Listener({ probability: async b => (Math.abs(b[0]) > 0.001 ? 0.9 : 0.01), transcribe: async () => text, onText: t => out.push(t) });
+  await play(l, 0.1, 30); await play(l, 0, 40); assert.deepEqual(out, []);
+  text = 'Open Word en typ hallo.'; await play(l, 0.1, 30); await play(l, 0, 40); assert.deepEqual(out, ['Open Word en typ hallo.']);
+  await play(l, 0.015, 60); await play(l, 0, 80); assert.equal(out.length, 1);
 });

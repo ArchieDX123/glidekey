@@ -22,7 +22,7 @@ setTimeout(() => { console.log('FAIL timeout'); app.exit(1); }, 55000);
   const log = (...a) => process.env.VERBOSE && console.log(new Date().toISOString().slice(17, 23), ...a);
   app.on('child-process-gone', (_, d) => { log('GONE', JSON.stringify(d)); if (d.type === 'GPU') results.push(false); });
   const emit = g.agent.o.emit; g.agent.o.emit = e => { log(JSON.stringify(e).slice(0, 150)); emit(e); };
-  const d = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x)[0];
+  const d = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x).at(process.env.SCREEN_NR ?? 0);
   const target = spawn(process.execPath, ['test/target.js'], { env: { ...process.env, TARGET_PORT: 45871, TARGET_DATA: path.join(OUT, 'target') }, stdio: 'ignore' });
   const look = () => fetch('http://127.0.0.1:45871').then(r => r.json());
   for (let i = 0; i < 60; i++) { try { await look(); break; } catch { await wait(200); } }

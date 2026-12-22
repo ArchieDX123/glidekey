@@ -43,6 +43,12 @@ export function findApp(apps, name) {
   const q = norm(name);
   if (!q) return null;
   const usable = apps.map(a => ({ a, n: norm(a.name) })).filter(x => !/\b(uninstall|verwijderen|deinstalleren)\b/.test(x.n));
+  const distance = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = c; } return p.at(-1); };
   const shortest = l => l.sort((x, y) => x.n.length - y.n.length)[0]?.a;
-  return shortest(usable.filter(x => x.n === q)) ?? shortest(usable.filter(x => x.n.startsWith(q + ' '))) ?? shortest(usable.filter(x => ` ${x.n} `.includes(` ${q} `))) ?? null;
+  // Misheard names ("spottifi"): only when one app is clearly the closest.
+  const misheard = () => {
+    const near = usable.map(x => ({ a: x.a, n: x.n, d: distance(q.replaceAll(' ', ''), x.n.replaceAll(' ', '')) })).filter(x => x.d <= Math.floor(q.length / 4)).sort((x, y) => x.d - y.d);
+    return near.length && (!near[1] || near[1].d > near[0].d || near[1].n === near[0].n) ? near[0].a : null;
+  };
+  return shortest(usable.filter(x => x.n === q)) ?? shortest(usable.filter(x => x.n.startsWith(q + ' '))) ?? shortest(usable.filter(x => ` ${x.n} `.includes(` ${q} `))) ?? misheard();
 }

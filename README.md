@@ -7,12 +7,12 @@ Inspired by ChatGPT Skydive. Not affiliated with or endorsed by OpenAI, Anthropi
 
 ## What it does
 - Press **Ctrl + Space** (Mac: **Option + Space**), then type or talk. Glidekey looks at your screen, moves the mouse, clicks, scrolls and types in any app.
-- Steer while it works: a new instruction interrupts the old one. Touch your mouse or keyboard and it waits for you.
+- Steer while it works: "no, the other one". It ignores talk that is not meant for it. Touch your mouse or keyboard and it waits for you.
 - Stop at any time: the stop button, or **Esc twice**.
 - Draws circles, arrows and notes on your screen to explain something instead of doing it.
 - Asks before sending, deleting, paying, installing or changing settings.
 - Works across multiple monitors.
-- Speech recognition runs on your own PC, or through OpenAI, Groq, Mistral or your own server.
+- Speech recognition runs on your own PC (25 European languages, detected by itself), or through OpenAI, Groq, Mistral or your own server.
 
 ## Bring your own key
 Claude, ChatGPT (OpenAI), Gemini, OpenRouter, Grok, Mistral, Groq, Qwen, Kimi, DeepSeek, GLM, MiniMax, Cohere, Together, Fireworks, DeepInfra, Cerebras, SambaNova, NVIDIA, Hugging Face, Vercel AI Gateway, Ollama and LM Studio (local), and any other OpenAI-compatible address.
@@ -20,12 +20,16 @@ Claude, ChatGPT (OpenAI), Gemini, OpenRouter, Grok, Mistral, Groq, Qwen, Kimi, D
 The model must support **images and tools**. Quality differs a lot between models. You pay your provider for what you use; each round sends a screenshot.
 
 ## Speed
-**Fastest** (the default) picks a quick model for Claude, ChatGPT and OpenRouter and asks most other big providers to think briefly. **Smarter** and **Smartest** are slower and better at hard tasks. A model you enter yourself is always kept.
+**Smarter** (the default) is the best balance for Claude, ChatGPT and OpenRouter. **Fastest** picks a cheaper, quicker model that makes more mistakes. **Smartest** is slower and best at hard tasks. A model you enter yourself is always kept.
 
 ## Privacy
 - Glidekey has no server, account or tracking. Screenshots go straight from your PC to the provider you chose, and Glidekey does not save them.
+- While the microphone is on, Glidekey turns everything it hears nearby into text. With local speech recognition the sound stays on your PC, but the text goes to your AI provider, also when it was meant for someone else. Turn the microphone off during private conversations.
 - Keys are encrypted by your system (DPAPI on Windows, Keychain on Mac).
 - Everything visible on the active monitor is sent. Close sensitive windows. Blocked apps are never operated, and no screenshot is taken while one is in front, but a blocked app *behind* another window can still be visible.
+
+## Speech recognition
+Uses [NVIDIA Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (CC BY 4.0, ONNX version by istupakov) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). The model (660 MB) is downloaded once, the first time you turn on the microphone, and uses about 1 GB of memory. It works best when you are clearly closer to the microphone than other people. On Macs with an Intel chip, choose a provider for speech.
 
 ## Limits, compared with Skydive
 - Skydive watches live video with its own specialised model. Glidekey sends a screenshot per round to a general model, so it is slower.

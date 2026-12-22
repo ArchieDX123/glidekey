@@ -1,31 +1,28 @@
-// Speech: a WAV file through the real detector and the local model. No microphone, no mouse.
+// Speech through the real app process and the real model: OUT=... WAV=a.wav,b.wav electron test/voice.js. No microphone, no mouse.
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-app.setPath('userData', path.join(process.env.OUT, 'data-voice')); // keeps the downloaded model between runs
-process.env.GLIDEKEY_TEST = '1';
-setTimeout(() => { console.log('FAIL timeout'); app.exit(1); }, 280000);
-(async () => {
-  const { start } = await import('../src/main/main.js');
-  const g = await start(), eng = g.W.engine.webContents;
-  let last = 0;
-  g.W.panel.webContents.send = (ch, d) => { if (ch === 'voice-state' && (d.error || d.device || d.loading >= last + 25)) { last = d.loading ?? last; console.log(JSON.stringify(d)); } };
-  const b64 = fs.readFileSync(process.env.WAV).toString('base64');
-  const run = () => eng.executeJavaScript(`(async () => {
-    const { Vad } = await import('./engine-vad.js');
-    const bytes = Uint8Array.from(atob('${b64}'), c => c.charCodeAt(0));
-    const a = (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(bytes.buffer)).getChannelData(0);
-    const pcm = new Float32Array(a.length + 40000); pcm.set(a, 8000);
-    const parts = []; const v = new Vad(p => parts.push(p));
-    for (let i = 0; i + 512 <= pcm.length; i += 512) v.push(pcm.slice(i, i + 512).map(x => x + (Math.random() - .5) * .002));
-    return { threads: crossOriginIsolated, parts: parts.map(p => p.length / 16000), pcm: parts.map(p => Array.from(p)) };
-  })()`);
-  const r = await run();
-  console.log('isolated', r.threads, 'speech parts (s)', r.parts);
-  for (const model of (process.env.MODELS ?? 'onnx-community/whisper-small').split(',')) for (const k of [1, 2, 3]) {
-    const t = Date.now(), text = [];
-    for (const pcm of r.pcm) text.push(await g.engine('transcribe', { pcm: new Float32Array(pcm), model, lang: 'en' }));
-    console.log(model, k === 1 ? 'first' : 'again', Date.now() - t, 'ms', JSON.stringify(text.join(' ')));
+app.setPath('userData', path.join(process.env.OUT, 'data-voice'));
+setTimeout(() => { console.log('FAIL timeout'); app.exit(1); }, 100000);
+app.whenReady().then(async () => {
+  const speech = await import('../src/main/speech.js');
+  let t0 = Date.now(), ready, end = 0, last = -1, resolve;
+  const onEvent = m => {
+    if (m.loading >= last + 25) { last = m.loading; console.log('loading', m.loading, '%'); }
+    if (m.ready) { console.log('ready after', Date.now() - t0, 'ms'); ready(); }
+    if (m.live) console.log('  live:', m.live.slice(0, 90));
+    if (m.text) { console.log('text', Date.now() - end, 'ms after the last sound:', m.text); resolve?.(); }
+    if (m.error) { console.log('FAIL', m.error); app.exit(1); }
+  };
+  const up = new Promise(r => (ready = r));
+  await speech.start({ local: true, onEvent }); await up;
+  for (const f of process.env.WAV.split(',')) {
+    const b = fs.readFileSync(f); let o = 12; while (b.toString('latin1', o, o + 4) !== 'data') o += 8 + b.readUInt32LE(o + 4);
+    const fl = b.readUInt16LE(20) === 3, s = b.readUInt16LE(34) / 8, a = Float32Array.from({ length: Math.floor((b.length - o - 8) / s) }, (_, k) => { const at = o + 8 + k * s; return fl ? (s === 8 ? b.readDoubleLE(at) : b.readFloatLE(at)) : b.readInt16LE(at) / 32768; });
+    const top = a.reduce((m, v) => Math.max(m, Math.abs(v)), 0); let stop = a.length; while (stop > 0 && Math.abs(a[stop - 1]) < top * 0.06) stop--;
+    const said = new Promise(r => (resolve = r)), start = Date.now(); let i = 0, done = false; said.then(() => (done = true));
+    while (!done) { const due = (Date.now() - start) * 16; for (; i < due; i += 512) speech.push(Float32Array.from({ length: 512 }, (_, k) => (a[i + k] ?? 0) + (Math.random() - 0.5) * 0.001)); if (!end && i >= stop) end = Date.now(); await new Promise(r => setTimeout(r, 10)); }
+    end = 0;
   }
-  app.exit(0);
-})().catch(e => { console.log(e.stack); app.exit(1); });
+  speech.stop(); app.exit(0);
+});
