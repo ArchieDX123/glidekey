@@ -2,7 +2,8 @@ name: Mac probe
 on: { workflow_dispatch: {} }
 jobs:
   probe:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -12,4 +13,4 @@ jobs:
       - run: OUT="$RUNNER_TEMP/p" npx electron test/mac-probe.js
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: probe, path: '${{ runner.temp }}/p' }
+        with: { name: 'probe-${{ matrix.os }}', path: '${{ runner.temp }}/p' }
