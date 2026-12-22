@@ -45,8 +45,8 @@ setTimeout(() => { console.log('FAIL timeout'); app.exit(1); }, 55000);
   const script = [
     () => call('switch_display', { display: screen.getAllDisplays().findIndex(x => x.id === d.id) + 1 }),
     () => { const f = g.computer.frame; P = (x, y) => [Math.round(x / d.bounds.width * f.width), Math.round(y / d.bounds.height * f.height)];
-      return call('computer', { actions: [{ action: 'left_click', coordinate: P(200, 330) }, { action: 'type', text: 'weg' }, { action: 'key', text: native.isMac ? 'cmd+a' : 'ctrl+a' }, { action: 'type', text: TEXT }, { action: 'left_click', coordinate: P(150, 455) }, { action: 'left_click_drag', start_coordinate: P(100, 600), coordinate: P(400, 900) }] }); },
-    () => call('computer', { actions: [{ action: 'scroll', coordinate: P(500, 1100), scroll_direction: 'down', scroll_amount: 3 }, { action: 'scroll', coordinate: P(500, 1100), scroll_direction: 'up', scroll_amount: 10 }, { action: 'zoom', region: [...P(40, 280), ...P(700, 500)] }] }),
+      return call('computer', { actions: [{ action: 'left_click', coordinate: P(200, 330) }, { action: 'type', text: 'weg' }, { action: 'key', text: native.isMac ? 'cmd+a' : 'ctrl+a' }, { action: 'type', text: TEXT }, { action: 'left_click', coordinate: P(150, 455) }, { action: 'left_click_drag', start_coordinate: P(100, 600), coordinate: P(400, 680) }] }); },
+    () => call('computer', { actions: [{ action: 'scroll', coordinate: P(500, 650), scroll_direction: 'down', scroll_amount: 3 }, { action: 'scroll', coordinate: P(500, 650), scroll_direction: 'up', scroll_amount: 10 }, { action: 'zoom', region: [...P(40, 280), ...P(700, 500)] }] }),
     () => call('draw', { shapes: [{ type: 'circle', from: P(40, 400), to: P(340, 510), text: 'Hier klik je om te verzenden' }, { type: 'arrow', from: P(700, 700), to: P(350, 470) }] }),
     () => call('request_confirmation', { kind: 'send', summary: 'Mail naar Sanne met als onderwerp "Offerte" en 1 bijlage.' }),
     () => ({ role: 'assistant', content: 'De mail is verstuurd en ik heb laten zien waar de knop zit.' }),
@@ -76,7 +76,7 @@ setTimeout(() => { console.log('FAIL timeout'); app.exit(1); }, 55000);
   ok('typed text arrives exactly, after ctrl+a', s.text === TEXT, JSON.stringify(s));
   ok('clicked the button once', JSON.stringify(s.log) === '["click"]', JSON.stringify(s.log));
   const drag = s.drag.map(parseFloat);
-  ok('dragged to the right place (within 4 px)', Math.abs(drag[0] - 360) < 4 && Math.abs(drag[1] - 860) < 4, s.drag);
+  ok('dragged to the right place (within 4 px)', Math.abs(drag[0] - 360) < 4 && Math.abs(drag[1] - 640) < 4, s.drag);
   ok('scrolled down and back up', s.scroll === 0);
   ok('approval reaches the model', /approved/.test(bodies[5]?.messages.findLast(m => m.role === 'tool')?.content), '');
   ok('task finished', !g.agent.running && bodies.length === 6, bodies.length);

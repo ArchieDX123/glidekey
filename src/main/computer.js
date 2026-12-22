@@ -97,8 +97,16 @@ export class Computer {
     const release = await this.h.passThrough();
     try {
       for (const p of points.length ? points : [native.cursor()]) this.forbid(native.windowAt(...p));
+      if (native.isMac) await this.activate(native.windowAt(...points[0] ?? native.cursor()));
       await fn();
     } finally { release(); }
+  }
+  /** On a Mac the first click on a window behind only brings it forward, so do that beforehand. */
+  async activate(app) {
+    if (!app || app === native.foreground()) return;
+    native.focusWindow(app);
+    for (const end = Date.now() + 400; Date.now() < end && native.foreground() !== app;) await sleep(20);
+    await sleep(60);
   }
   async keyboard(fn) {
     if (native.pidOf(native.foreground()) === this.h.ownPid) { await this.h.keepFocusAway(); await sleep(60); }

@@ -17,6 +17,9 @@ jobs:
       - run: npm test
       - name: Drive a real window with mouse and keyboard
         run: OUT="$RUNNER_TEMP/e2e" VERBOSE=1 npx electron test/e2e.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'test-${{ matrix.arch }}', path: '${{ runner.temp }}/e2e/*.*' }
       - run: npx electron-builder --mac --${{ matrix.arch }} --publish never
       - uses: actions/upload-artifact@v4
         with: { name: 'Glidekey-Mac-${{ matrix.arch }}', path: 'dist/*.dmg' }

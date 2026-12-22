@@ -142,10 +142,11 @@ export const escDown = () => KeyState(HARDWARE, 53);
 const cls = objc.func('void *objc_getClass(const char *n)'), sel = objc.func('void *sel_registerName(const char *n)');
 const sendPtr = objc.func('objc_msgSend', 'void *', ['void *', 'void *']);
 const sendInt = objc.func('objc_msgSend', 'int32', ['void *', 'void *']);
-const sendPtrInt = objc.func('objc_msgSend', 'void *', ['void *', 'void *', 'int32']);
-const sendBoolUlong = objc.func('objc_msgSend', 'bool', ['void *', 'void *', 'ulong']);
+const AXUIElementCreateApplication = cg.func('void *AXUIElementCreateApplication(int32 pid)');
+const AXUIElementSetAttributeValue = cg.func('int32 AXUIElementSetAttributeValue(void *el, void *name, void *value)');
+const TRUE = koffi.decode(cf.symbol('kCFBooleanTrue', 'void *'), 'void *');
 const cfStr = s => CFStringCreateWithCString(null, s, 0x08000100);
-const PID = cfStr('kCGWindowOwnerPID'), LAYER = cfStr('kCGWindowLayer'), BOUNDS = cfStr('kCGWindowBounds');
+const PID = cfStr('kCGWindowOwnerPID'), LAYER = cfStr('kCGWindowLayer'), BOUNDS = cfStr('kCGWindowBounds'), FRONTMOST = cfStr('AXFrontmost');
 const num = (d, k) => { const v = CFDictionaryGetValue(d, k), o = [0]; return v && CFNumberGetValue(v, 3, o) ? o[0] : 0; };
 
 export function foreground() {
@@ -165,8 +166,10 @@ export function windowAt(x, y) {
   return 0;
 }
 export function focusWindow(pid) {
-  const app = sendPtrInt(cls('NSRunningApplication'), sel('runningApplicationWithProcessIdentifier:'), pid);
-  return !!app && sendBoolUlong(app, sel('activateWithOptions:'), 2);
+  // Through Accessibility, because macOS 14 and later ignore most requests from one app to activate another.
+  const app = AXUIElementCreateApplication(pid);
+  if (!app) return false;
+  try { return AXUIElementSetAttributeValue(app, FRONTMOST, TRUE) === 0; } finally { CFRelease(app); }
 }
 export const pidOf = h => h;
 const proc_pidpath = sys.func('int proc_pidpath(int pid, _Out_ uint8 *buf, uint32 size)');
