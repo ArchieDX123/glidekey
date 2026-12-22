@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Glidekey</title><link rel="stylesheet" href="panel.css"></head><body>
+<main id="panel" data-status="idle">
+  <div id="bar">
+    <div id="mark"><img src="logo.svg" alt=""><svg id="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20"/></svg><div id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <textarea id="input" rows="1" spellcheck="false"></textarea>
+    <span id="status" role="status"></span>
+    <button id="mic" class="ib" aria-pressed="false"></button>
+    <button id="settings" class="ib"></button>
+    <button id="hide" class="ib"></button>
+    <button id="send" class="round" hidden></button>
+    <button id="stop" class="round" hidden></button>
+  </div>
+  <div id="live" hidden><span id="live-icon"></span><span id="live-text"></span><span id="live-time"></span></div>
+  <section id="ask" hidden><span id="ask-icon"></span><div><h2 id="ask-title"></h2><p id="ask-text"></p><div class="row"><button id="yes" class="btn primary"></button><button id="no" class="btn"></button></div></div></section>
+  <section id="log" hidden aria-live="polite"><p id="said"></p><p id="reply"></p>
+    <footer><button id="new" class="tb"></button><button id="copy" class="tb"></button><button id="clear" class="tb" hidden></button><span id="tokens"></span></footer></section>
+</main><script type="module" src="panel.js"></script></body></html>

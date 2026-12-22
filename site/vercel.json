@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node build.mjs", "outputDirectory": "public", "framework": null, "cleanUrls": true,
+  "redirects": [
+    { "source": "/download/windows", "destination": "https://github.com/ArchieDX123/glidekey/releases/latest/download/Glidekey-Windows-Setup.exe", "permanent": false },
+    { "source": "/download/windows-portable", "destination": "https://github.com/ArchieDX123/glidekey/releases/latest/download/Glidekey-Windows-Portable.exe", "permanent": false },
+    { "source": "/download/mac", "destination": "https://github.com/ArchieDX123/glidekey/releases/latest/download/Glidekey-Mac-arm64.dmg", "permanent": false },
+    { "source": "/download/mac-intel", "destination": "https://github.com/ArchieDX123/glidekey/releases/latest/download/Glidekey-Mac-x64.dmg", "permanent": false },
+    { "source": "/source", "destination": "https://github.com/ArchieDX123/glidekey", "permanent": false }
+  ],
+  "headers": [{ "source": "/(.*)", "headers": [
+    { "key": "Content-Security-Policy", "value": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" },
+    { "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }] }]
+}

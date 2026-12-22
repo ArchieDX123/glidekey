@@ -1,0 +1,25 @@
+# Builds and tests the Mac version on real Macs. The DMG files are attached to the run, and to the release when a tag is pushed.
+name: Mac
+on:
+  workflow_dispatch:
+  push: { tags: ['v*'] }
+permissions: { contents: write }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-latest, arch: arm64 }, { os: macos-15-intel, arch: x64 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Drive a real window with mouse and keyboard
+        run: OUT="$RUNNER_TEMP/e2e" VERBOSE=1 npx electron test/e2e.js
+      - run: npx electron-builder --mac --${{ matrix.arch }} --publish never
+      - uses: actions/upload-artifact@v4
+        with: { name: Glidekey-Mac-${{ matrix.arch }}, path: dist/*.dmg }
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
+        env: { GH_TOKEN: '${{ github.token }}' }
