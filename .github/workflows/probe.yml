@@ -1,0 +1,15 @@
+name: Mac probe
+on: { workflow_dispatch: {} }
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: OUT="$RUNNER_TEMP/p" npx electron test/mac-probe.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: probe, path: '${{ runner.temp }}/p' }
